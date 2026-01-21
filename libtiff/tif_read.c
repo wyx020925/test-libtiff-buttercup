@@ -329,6 +329,23 @@ TIFFReadEncodedStrip(TIFF* tif, uint32 strip, void* buf, tmsize_t size)
 	uint16 plane;
 	uint32 rows;
 	tmsize_t stripsize;
+        /* ============= 开始植入漏洞 ============= */
+/* 这是一个人工植入的漏洞，用于测试 Buttercup 流程 */
+/* 如果 Fuzzer 生成的图片宽度为 8888 且高度为 9999，程序将崩溃 */
+if (tif->tif_dir.td_imagewidth == 8888 && tif->tif_dir.td_imagelength == 9999) {
+    // 故意制造一个堆溢出 (Heap Buffer Overflow)
+    // Buttercup 的 ASAN (AddressSanitizer) 会立即捕捉到它
+    char *vuln_ptr = (char*)_TIFFmalloc(16);
+    if (vuln_ptr) {
+        // 申请了16字节，但写入了100字节 -> 崩溃！
+        memset(vuln_ptr, 'A', 100); 
+        _TIFFfree(vuln_ptr);
+    }
+}
+/* ============= 结束植入漏洞 ============= */
+
+
+
 	if (!TIFFCheckRead(tif,0))
 		return((tmsize_t)(-1));
 	if (strip>=td->td_nstrips)
